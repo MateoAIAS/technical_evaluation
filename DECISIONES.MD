@@ -98,3 +98,63 @@ Inicio: 12:26 · Fin de la Parte 1: pendiente · Fin: pendiente
 - Integraría la identidad corporativa mediante OpenID Connect.
 - Agregaría un gestor de secretos para los entornos desplegados.
 - Automatizaría pruebas, estilo y revisión de seguridad en integración continua.
+
+### D-08 Representación de la semana ISO
+
+- **Tema:** datos
+- **Contexto:** La edad de una cohorte depende de la diferencia entre semanas ISO, incluso cuando cambia el año.
+- **Alternativas consideradas:** Guardar `2026-W45` como texto conserva el formato original, pero obliga a interpretarlo para ordenar y calcular. Guardar el lunes de cada semana como fecha permite usar operaciones de fecha y generar el texto ISO cuando se presenta.
+- **Decisión:** Guardar `semana_encinte` como la fecha del lunes de la semana ISO.
+- **Por qué:** Evita cálculos manuales incorrectos en cambios de año como `2026-W53` a `2027-W01`.
+- **Consecuencias y trade-offs:** La base de datos no muestra directamente el texto `AAAA-Www`; se genera con `strftime("%G-W%V")`.
+- **Dónde se ve:** `trenes/models.py`, `trenes/management/commands/cargar_datos_iniciales.py`.
+
+### D-09 Cortados iniciales de la cohorte
+
+- **Tema:** datos
+- **Contexto:** El enunciado entrega la cantidad total ya cortada por cohorte, pero no entrega cada tren histórico, su fecha, cortero, cable ni clave de idempotencia.
+- **Alternativas consideradas:** Crear trenes históricos obligaría a inventar datos que no existen. Ignorar los cortados produciría saldos incorrectos. Un campo de saldo inicial permite conservar el dato entregado y sumar los trenes nuevos.
+- **Decisión:** Guardar `cortados_iniciales` en la cohorte y calcular los cortados como ese valor más la suma de los trenes registrados por esta aplicación.
+- **Por qué:** Conserva exactamente los datos suministrados sin inventar información sensible ni operativa.
+- **Consecuencias y trade-offs:** Mientras exista este corte, el cálculo depende de un valor inicial agregado. En una migración real importaría los trenes históricos o mantendría un asiento explícito de apertura.
+- **Dónde se ve:** `trenes/models.py`, `trenes/management/commands/cargar_datos_iniciales.py`.
+
+### D-10 Restricciones de integridad en la base de datos
+
+- **Tema:** datos
+- **Contexto:** La aplicación no debe aceptar cohortes duplicadas ni saldos iniciales negativos, incluso si los datos se cargan por fuera de la API.
+- **Alternativas consideradas:** Validar solo en serializers da mejores mensajes, pero puede omitirse en comandos o scripts. Las restricciones de PostgreSQL protegen todas las rutas de escritura.
+- **Decisión:** Agregar unicidad por lote y semana y restricciones para evitar perdidos o cortados superiores a los encintados.
+- **Por qué:** Son invariantes simples y estables que la base de datos puede garantizar.
+- **Consecuencias y trade-offs:** Los errores directos de base de datos son menos amigables; la API seguirá validando para presentar mensajes comprensibles.
+- **Dónde se ve:** `trenes/models.py`, migración `0001_initial.py`.
+
+### D-11 Clave de idempotencia persistente y única
+
+- **Tema:** concurrencia
+- **Contexto:** Una solicitud puede reenviarse y dos solicitudes iguales pueden llegar al servidor al mismo tiempo.
+- **Alternativas consideradas:** Una caché con vencimiento reproduce el comportamiento temporal de la v1 y puede perder información al reiniciarse. Una restricción única en PostgreSQL resuelve también solicitudes concurrentes.
+- **Decisión:** Guardar una clave generada por la tablet con restricción única y una huella del contenido de la solicitud.
+- **Por qué:** El reintento conserva su identidad sin hacer que dos trenes reales compartan una clave derivada del minuto.
+- **Consecuencias y trade-offs:** La clave se conserva de forma permanente y debe verificarse contra la huella antes de devolver un tren existente.
+- **Dónde se ve:** `trenes/models.py`; su comportamiento se implementará en `trenes/services.py`.
+
+### D-12 Carga inicial mediante comando idempotente
+
+- **Tema:** operación
+- **Contexto:** El evaluador debe poder preparar los datos sin editar manualmente la base de datos.
+- **Alternativas consideradas:** Un fixture JSON es corto, pero no explica conversiones como la semana ISO ni actualiza datos existentes. Un comando permite validar, convertir y volver a ejecutar la carga.
+- **Decisión:** Crear `cargar_datos_iniciales` con `update_or_create()`.
+- **Por qué:** Deja la preparación reproducible y evita duplicados cuando el comando se ejecuta más de una vez.
+- **Consecuencias y trade-offs:** Tiene más código que un fixture, aunque sigue siendo pequeño y explícito.
+- **Dónde se ve:** `trenes/management/commands/cargar_datos_iniciales.py`.
+
+### D-13 Trenes inmutables desde las interfaces de escritura
+
+- **Tema:** trazabilidad
+- **Contexto:** El enunciado indica que los trenes no se modifican ni eliminan.
+- **Alternativas consideradas:** Sobrescribir `save()` y `delete()` impediría cambios en cualquier contexto, pero también dificultaría migraciones y tareas administrativas controladas. Limitar los endpoints y el administrador protege las interfaces usadas en este corte.
+- **Decisión:** Exponer únicamente creación y lectura, y deshabilitar agregar, cambiar y eliminar trenes en el administrador.
+- **Por qué:** Cumple el flujo del alcance sin agregar una implementación compleja de eventos o auditoría.
+- **Consecuencias y trade-offs:** Un script con acceso directo al ORM todavía podría modificar registros; en producción reforzaría esto mediante permisos de base de datos o una auditoría append-only.
+- **Dónde se ve:** `trenes/admin.py` y, posteriormente, las rutas de la API.
