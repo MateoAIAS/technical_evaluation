@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: evaluacion_postgres
+    environment:
+      POSTGRES_DB: evaluacion
+      POSTGRES_USER: evaluacion_user
+      POSTGRES_PASSWORD: evaluacion_pass
+    ports:
+      - "55432:5432"
+    volumes:
+      - evaluacion_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U evaluacion_user -d evaluacion
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  evaluacion_postgres_data:
