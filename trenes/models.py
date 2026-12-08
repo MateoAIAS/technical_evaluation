@@ -113,6 +113,9 @@ class Tren(models.Model):
         unique=True,
     )
     request_fingerprint = models.CharField(max_length=64)
+    en_pie_cohorte = models.PositiveIntegerField(
+        help_text="Racimos en pie de la cohorte justo después de este tren."
+    )
 
     class Meta:
         ordering = ["-registrado_en"]

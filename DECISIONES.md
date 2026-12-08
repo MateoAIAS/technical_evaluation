@@ -11,6 +11,10 @@ Inicio: 12:26 · Fin de la Parte 1: pendiente · Fin: pendiente
 | S-03 | La fecha de hoy y ayer se calcula con la zona horaria America/Bogota. | Toda la operación del enunciado ocurre en Colombia y se indica expresamente esa zona horaria. | Haría configurable la zona horaria por finca. |
 | S-04 | El identificador de un intento de registro será generado por la tablet y no se derivará de los datos del tren. | Dos trenes diferentes pueden tener los mismos datos operativos y llegar dentro del mismo minuto. | Si existiera un identificador físico del tren, podría usarse como clave de idempotencia. |
 | S-05 | Los trenes históricos usados para calcular los cortados iniciales se cargarán como registros de Tren. | El saldo debe poder calcularse con la misma fuente de datos que usarán los registros nuevos. | Si se entregara una fuente histórica externa, se integraría mediante una carga o una tabla de saldo inicial documentada. |
+| S-06 | Si llega una Idempotency-Key ya usada con datos distintos, respondo 422 CLAVE_REUTILIZADA. | El contrato no define ese caso y aceptarlo callado fue lo que hizo perder trenes en la v1. | Si negocio prefiere 409, cambio el código de estado y el mensaje. |
+| S-07 | El GET no muestra cohortes vencidas que ya no tienen racimos en pie. | Un lote tiene unas 300 cohortes y al recibidor no le sirve ver las que ya se acabaron. | Agrego un parámetro para traer el historial completo. |
+| S-08 | Cada tren guarda cuántos racimos quedaron en pie justo después de registrarlo. | Así un reintento devuelve exactamente la misma respuesta que el registro original. | Calcularía el saldo actual en cada respuesta. |
+| S-09 | La cédula se guarda completa en la base, pero nunca sale en logs ni en respuestas. | Nómina la necesita para pagar y la Ley 1581 pide no exponerla. | Cifraría la columna con una llave fuera del repositorio. |
 
 ## Decisiones
 
@@ -158,3 +162,33 @@ Inicio: 12:26 · Fin de la Parte 1: pendiente · Fin: pendiente
 - **Por qué:** Cumple el flujo del alcance sin agregar una implementación compleja de eventos o auditoría.
 - **Consecuencias y trade-offs:** Un script con acceso directo al ORM todavía podría modificar registros; en producción reforzaría esto mediante permisos de base de datos o una auditoría append-only.
 - **Dónde se ve:** `trenes/admin.py` y, posteriormente, las rutas de la API.
+
+### D-14 Zona horaria de Bogotá en el servidor
+
+- **Tema:** datos
+- **Contexto:** El tren debe ser de hoy o de ayer, y la empacadora trabaja con la hora de Colombia.
+- **Alternativas consideradas:** Dejar UTC y convertir en cada validación funciona, pero es fácil olvidar la conversión en algún punto. Poner la zona del proyecto en America/Bogota hace que localdate() devuelva el día correcto en todo el código.
+- **Decisión:** Configurar TIME_ZONE = America/Bogota y LANGUAGE_CODE = es-co.
+- **Por qué:** Con UTC, un tren registrado a las 19:30 de Colombia quedaba con fecha de mañana y se rechazaba.
+- **Consecuencias y trade-offs:** Si mañana entra una finca en otro país, la zona tendría que configurarse por finca.
+- **Dónde se ve:** `config/settings.py`.
+
+### D-15 Sesión simulada con token Bearer
+
+- **Tema:** seguridad
+- **Contexto:** Cada recibidor opera solo los lotes de su finca y el enunciado permite simular la sesión.
+- **Alternativas consideradas:** Usuarios de Django con contraseña agregan pantallas y datos que la prueba no pide. Un diccionario de tokens en settings deja probar finca y cable con muy poco código.
+- **Decisión:** Una clase de autenticación de DRF que lee el token y arma la sesión con recibidor, finca y cable.
+- **Por qué:** Me permite demostrar el 403 por finca sin construir un sistema de usuarios.
+- **Consecuencias y trade-offs:** Los tokens no vencen ni se revocan. En producción cambiaría esta clase por una que valide el JWT del proveedor corporativo con OpenID Connect y lea finca y cable de sus claims. El resto del código no cambia porque solo usa request.user.
+- **Dónde se ve:** `trenes/authentication.py`, `config/settings.py`.
+
+### D-16 Logs sin datos personales
+
+- **Tema:** seguridad
+- **Contexto:** La Ley 1581 pide que la cédula del cortero no aparezca en los registros.
+- **Alternativas consideradas:** Enmascarar la cédula en el log, como hacía la v1, igual deja parte del dato. No escribirla nunca es más simple de revisar.
+- **Decisión:** El logger de la aplicación registra id del tren, lote, cohorte, racimos y cable, nunca la cédula.
+- **Por qué:** Para rastrear un tren basta el id, y nómina consulta la base, no los logs.
+- **Consecuencias y trade-offs:** Para investigar un reclamo hay que ir a la base con el id del tren.
+- **Dónde se ve:** `config/settings.py` y, en el Paso 5, `trenes/services.py`.

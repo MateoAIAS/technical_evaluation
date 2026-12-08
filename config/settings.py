@@ -141,9 +141,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es-co'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'America/Bogota'
 
 USE_I18N = True
 
@@ -169,4 +169,38 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": [
         "rest_framework.parsers.JSONParser",
     ],
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "trenes.authentication.SesionRecibidorAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "UNAUTHENTICATED_USER": None,
+}
+
+# Sesiones simuladas: token -> recibidor, finca y cable (ver D-07).
+SESIONES_SIMULADAS = {
+    "tok-ceiba-n1": {
+        "recibidor": "R-CEIBA-N1",
+        "finca": "LA_CEIBA",
+        "cable": "NORTE",
+    },
+    "tok-ceiba-s1": {
+        "recibidor": "R-CEIBA-S1",
+        "finca": "LA_CEIBA",
+        "cable": "SUR",
+    },
+    "tok-totumo-u1": {
+        "recibidor": "R-TOTUMO-U1",
+        "finca": "EL_TOTUMO",
+        "cable": "UNICO",
+    },
+}
+
+# Los mensajes de la aplicación nunca incluyen la cédula del cortero.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"trenes": {"handlers": ["console"], "level": "INFO"}},
 }
