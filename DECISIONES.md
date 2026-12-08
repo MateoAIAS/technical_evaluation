@@ -192,3 +192,33 @@ Inicio: 12:26 · Fin de la Parte 1: pendiente · Fin: pendiente
 - **Por qué:** Para rastrear un tren basta el id, y nómina consulta la base, no los logs.
 - **Consecuencias y trade-offs:** Para investigar un reclamo hay que ir a la base con el id del tren.
 - **Dónde se ve:** `config/settings.py` y, en el Paso 5, `trenes/services.py`.
+
+### D-17 Capa de servicio para registrar el tren
+
+- **Tema:** patrón
+- **Contexto:** Registrar un tren mezcla edad de cohorte, saldo, idempotencia y bloqueo. Si eso queda en la vista se mezcla con HTTP.
+- **Alternativas consideradas:** Meter todo en la vista es más corto, pero no se prueba por separado. Un repositorio genérico agrega una capa que aquí no aporta. Una función de servicio con transacción es el punto medio.
+- **Decisión:** dominio.py para reglas puras, services.py para el caso de uso y views.py solo para traducir HTTP.
+- **Por qué:** Cada regla queda en un solo lugar y la vista se lee en un minuto.
+- **Consecuencias y trade-offs:** Hay tres archivos en lugar de uno.
+- **Dónde se ve:** `trenes/dominio.py`, `trenes/services.py`, `trenes/views.py`.
+
+### D-18 Bloqueo de fila sobre la cohorte
+
+- **Tema:** concurrencia
+- **Contexto:** Norte y Sur registran trenes de los mismos lotes y juntos no pueden pasar los racimos en pie.
+- **Alternativas consideradas:** Leer el saldo y guardar sin bloqueo deja pasar dos trenes a la vez. Un bloqueo de tabla frena todos los lotes. Bloquear solo la fila de la cohorte frena únicamente a quien toca el mismo saldo.
+- **Decisión:** transaction.atomic con select_for_update sobre la cohorte. Calculo el saldo y creo el tren dentro del bloqueo.
+- **Por qué:** El segundo tren espera unos milisegundos y ve el saldo ya descontado.
+- **Consecuencias y trade-offs:** En el pico de L-03 llega un tren cada 40 segundos, así que la espera es despreciable.
+- **Dónde se ve:** `trenes/services.py`, función registrar_tren.
+
+### D-19 Clave reutilizada con datos distintos
+
+- **Tema:** seguridad
+- **Contexto:** En la v1, una clave repetida devolvía el tren viejo aunque el tren nuevo fuera otro. Así se perdieron trenes.
+- **Alternativas consideradas:** Devolver 200 siempre repite el error de la v1. Crear un tren nuevo rompe la idempotencia. Comparar una huella del contenido distingue un reintento de un tren distinto.
+- **Decisión:** Guardo un HMAC del contenido. Si la clave existe y la huella coincide, respondo 200 con el original. Si no coincide, respondo 422 CLAVE_REUTILIZADA.
+- **Por qué:** Un tren distinto nunca queda tapado por otro. Uso HMAC y no SHA-256 simple porque la cédula tiene pocos dígitos y se adivinaría por fuerza bruta.
+- **Consecuencias y trade-offs:** Si cambia SECRET_KEY, los reintentos de trenes viejos darían 422. Es un caso raro.
+- **Dónde se ve:** `trenes/services.py`, funciones huella y _respuesta_existente.
