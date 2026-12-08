@@ -232,3 +232,8 @@ Inicio: 12:26 · Fin de la Parte 1: pendiente · Fin: pendiente
 - **Por qué:** Son las reglas que, si fallan, dejan trenes sin pagar o exponen la cédula.
 - **Consecuencias y trade-offs:** No probé la concurrencia con hilos reales ni medí el rendimiento con 600.000 trenes. Quedan en "Si tuviera más tiempo".
 - **Dónde se ve:** `trenes/tests/`.
+
+- No medí el rendimiento con 600.000 trenes. Tenía listo el plan: llenar la tabla con bulk_create y medir el p95 del POST con 200 peticiones. Lo dejé pendiente por tiempo.
+- No corrí una revisión automática de accesibilidad con axe-core. La haría con Playwright y @axe-core/playwright sobre la pantalla a 1280 × 800.
+- No probé la concurrencia con hilos reales. La regla se protege con select_for_update y la probé de forma secuencial entre los dos cables.
+- No restringí qué lotes cuelgan de cada cable (L-03 y L-04 solo en el Norte). El enunciado lo da como información y no como regla de registro.
