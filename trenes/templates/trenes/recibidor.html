@@ -1,0 +1,74 @@
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registro de trenes</title>
+<style>
+  body { font: 20px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 1200px; padding: 16px; color: #111; background: #fff; }
+  label, legend { font-weight: 700; display: block; margin-top: 12px; }
+  input, select, button { font-size: 22px; min-height: 56px; padding: 8px 12px; border: 2px solid #111; border-radius: 6px; }
+  :focus-visible { outline: 4px solid #0b4fd6; outline-offset: 2px; }
+  fieldset { border: 2px solid #111; }
+  .cintas { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cintas label { font-weight: 400; display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 0 12px; border: 2px solid #111; border-radius: 6px; margin: 0; }
+  .cintas input { width: 28px; height: 28px; min-height: 0; }
+  .error { color: #a00000; font-weight: 700; }
+  button { background: #0b4fd6; color: #fff; margin-top: 16px; min-width: 240px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+  th, td { border: 1px solid #111; padding: 6px 10px; text-align: left; }
+  .columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Registro de trenes</h1>
+  <div class="columnas">
+  <form id="form-tren" data-hoy="{{ hoy }}" novalidate autocomplete="off">
+    <label for="sesion">Recibidor (sesión simulada)</label>
+    <select id="sesion" required>
+      <option value="">Elija</option>
+      {% for token, s in sesiones.items %}<option value="{{ token }}">{{ s.recibidor }} · {{ s.finca }} · {{ s.cable }}</option>{% endfor %}
+    </select>
+
+    <label for="lote">Lote</label>
+    <select id="lote" required>
+      <option value="">Elija</option>
+      {% for finca, lotes in lotes_por_finca.items %}<optgroup label="{{ finca }}">{% for l in lotes %}<option>{{ l }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select>
+
+    <label for="fecha">Fecha del tren (hoy o ayer)</label>
+    <input id="fecha" name="fecha" type="date" value="{{ hoy }}" aria-describedby="error-fecha" required>
+    <p id="error-fecha" class="error"></p>
+
+    <fieldset aria-describedby="error-cinta">
+      <legend>Cinta</legend>
+      <div class="cintas">
+        {% for c in cintas %}<label><input type="radio" name="cinta" value="{{ c }}" required> {{ c }}</label>{% endfor %}
+      </div>
+    </fieldset>
+    <p id="error-cinta" class="error"></p>
+
+    <label for="racimos">Racimos (1 a 25)</label>
+    <input id="racimos" name="racimos" type="number" inputmode="numeric" min="1" max="25" aria-describedby="error-racimos" required>
+    <p id="error-racimos" class="error"></p>
+
+    <label for="cedula_cortero">Cédula del cortero</label>
+    <input id="cedula_cortero" name="cedula_cortero" type="password" inputmode="numeric" autocomplete="off" maxlength="10" aria-describedby="error-cedula_cortero" required>
+    <p id="error-cedula_cortero" class="error"></p>
+
+    <button type="submit">Registrar tren</button>
+    <p id="resultado" role="status" aria-live="polite"></p>
+  </form>
+  <section aria-labelledby="titulo-en-pie">
+    <h2 id="titulo-en-pie">Racimos en pie por cohorte</h2>
+    <table>
+      <thead><tr><th scope="col">Cinta</th><th scope="col">Encinte</th><th scope="col">Edad</th><th scope="col">En pie</th><th scope="col">Estado</th></tr></thead>
+      <tbody id="tabla-en-pie"></tbody>
+    </table>
+  </section>
+  </div>
+</main>
+<script type="module" src="{% static 'trenes/recibidor.js' %}"></script>
+</body>
+</html>

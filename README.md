@@ -1,6 +1,8 @@
 # technical_evaluation
 Evaluación técnica 2026 IAS Software.
+Fecha y hora de inicio: 08/12/2026 12:19:53
 
+Fecha y hora límite: 08/12/2026 14:19:53
 
 Fin de la Parte 1: 13:55
 
@@ -42,12 +44,17 @@ curl -H "Authorization: Bearer tok-ceiba-n1" \
   "http://127.0.0.1:8000/api/v1/lotes/L-07/racimos-en-pie?fecha=2027-01-11"
 ```
 
+## Pantalla del recibidor
+
+Con `DJANGO_DEBUG=True`, abre http://127.0.0.1:8000/ y elige la sesión simulada, el lote y la fecha.
+
 ## Probar
 
 Con el contenedor de PostgreSQL arriba:
 
 ```bash
-pytest
+pytest          # servidor y pantalla
+npm test        # validación del cliente (Node 18 o superior, sin dependencias)
 ```
 
 Las pruebas fijan la fecha en el lunes 11 de enero de 2027 y recorren los 6 trenes de ejemplo en orden,
@@ -57,3 +64,6 @@ y la ausencia de la cédula en logs y respuestas.
 ## Documentos
 
 - `DECISIONES.md`: supuestos y decisiones.
+- `INCIDENTE.md`: análisis del incidente de la v1.
+- `RIESGOS.md`: riesgos técnicos.
+- `GUIA-EXTENSION.md`: cómo agregar el registro de racimos perdidos.

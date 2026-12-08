@@ -1,11 +1,21 @@
 import re
 from datetime import date
 
+from django.conf import settings
+from django.shortcuts import render
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from trenes.dominio import FINCA_DE_LOTE, edad_semanas, enmascarar_cedula, semana_iso
+from trenes import reloj
+from trenes.dominio import (
+    CINTAS,
+    FINCA_DE_LOTE,
+    LOTES_POR_FINCA,
+    edad_semanas,
+    enmascarar_cedula,
+    semana_iso,
+)
 from trenes.serializers import TrenEntradaSerializer, errores_400
 from trenes.services import (
     ClaveReutilizada,
@@ -81,3 +91,13 @@ class RacimosEnPieView(APIView):
         except ValueError:
             return Response(errores_400({"fecha": ["Use el formato AAAA-MM-DD."]}), status=400)
         return Response(racimos_en_pie(codigo, request.user.finca, fecha))
+
+
+def pantalla_recibidor(request):
+    # Las sesiones de demostración solo se listan en DEBUG (ver D-15).
+    return render(request, "trenes/recibidor.html", {
+        "cintas": CINTAS,
+        "lotes_por_finca": LOTES_POR_FINCA,
+        "sesiones": settings.SESIONES_SIMULADAS if settings.DEBUG else {},
+        "hoy": reloj.hoy().isoformat(),
+    })
