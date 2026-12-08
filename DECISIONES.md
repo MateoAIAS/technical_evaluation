@@ -222,3 +222,13 @@ Inicio: 12:26 · Fin de la Parte 1: pendiente · Fin: pendiente
 - **Por qué:** Un tren distinto nunca queda tapado por otro. Uso HMAC y no SHA-256 simple porque la cédula tiene pocos dígitos y se adivinaría por fuerza bruta.
 - **Consecuencias y trade-offs:** Si cambia SECRET_KEY, los reintentos de trenes viejos darían 422. Es un caso raro.
 - **Dónde se ve:** `trenes/services.py`, funciones huella y _respuesta_existente.
+
+### D-20 Qué probé y qué no
+
+- **Tema:** pruebas
+- **Contexto:** Tenía poco tiempo y había que priorizar lo que hace perder plata o datos.
+- **Alternativas consideradas:** Buscar cobertura alta con pruebas de cada función, o probar el contrato HTTP con los casos del enunciado. Elegí lo segundo porque prueba lo que ve la tablet.
+- **Decisión:** 23 pruebas de API contra PostgreSQL: los 6 trenes en orden, saldo exacto y saldo más uno, racimos 1 y 25, cédula de 6 y 10 dígitos, cinta, fecha, clave faltante, reintento, regresión de la v1, cables que comparten saldo, 401, 403, 404 y la cédula ausente de logs y respuestas.
+- **Por qué:** Son las reglas que, si fallan, dejan trenes sin pagar o exponen la cédula.
+- **Consecuencias y trade-offs:** No probé la concurrencia con hilos reales ni medí el rendimiento con 600.000 trenes. Quedan en "Si tuviera más tiempo".
+- **Dónde se ve:** `trenes/tests/`.
